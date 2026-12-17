@@ -8,7 +8,7 @@ Applications often need to accept work quickly and perform it outside the reques
 
 ## Implemented features
 
-- Submit, list, retrieve, and cancel pending tasks.
+- Submit, paginated/sorted list, retrieve, and cancel pending tasks.
 - UUID task identifiers and persisted lifecycle states: `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, and `CANCELLED`.
 - In-memory FIFO queue and one dedicated worker thread.
 - Predefined `PRINT_MESSAGE`, `ADD`, and bounded `SIMULATE` task types.
@@ -33,7 +33,7 @@ flowchart LR
     Execution --> DB
 ```
 
-The controller handles HTTP mapping, the service owns task operations and validation, the repository persists task state, and the worker claims queued IDs before delegating to the processor. `PENDING` to `RUNNING` is a conditional database update, so a cancelled task cannot be claimed. The claim commits before processing, making `RUNNING` observable while work is in progress.
+The controller handles HTTP mapping, the service owns task operations and validation, the repository persists task state, and the worker claims queued IDs before delegating to the processor. `PENDING` to `RUNNING` and `PENDING` to `CANCELLED` are conditional database updates, so only one side wins a claim/cancel race. The claim commits before processing, making `RUNNING` observable while work is in progress. Shutdown stops new queue polling and waits for queued and in-flight work, with a bounded 35-second grace period.
 
 ## Project structure
 
@@ -109,7 +109,13 @@ Simulation duration must be between 1 and 30,000 milliseconds.
 
 ### List and retrieve tasks
 
-`GET /api/tasks` lists task records. `GET /api/tasks/{id}` returns one task or `404 Not Found`.
+`GET /api/tasks` returns a page of tasks. Query parameters include `page` (zero-based), `size` (1–100), and `sort` (repeatable, for example `sort=createdAt,desc`). The default is page 0, 20 results, newest first. Supported sort fields are `id`, `createdAt`, `updatedAt`, `status`, and `type`. `GET /api/tasks/{id}` returns one task or `404 Not Found`.
+
+Example list response:
+
+```json
+{"content":[{"id":"4ac45e17-44b8-43bd-bc8b-26d3bd0d1899","type":"ADD","status":"COMPLETED","message":null,"firstNumber":20,"secondNumber":22,"durationMillis":null,"result":"42","error":null,"createdAt":"2026-12-17T10:30:00Z","updatedAt":"2026-12-17T10:30:00Z"}],"page":0,"size":20,"totalElements":1,"totalPages":1}
+```
 
 Example response:
 
@@ -143,7 +149,7 @@ Run the automated unit tests with:
 mvn test
 ```
 
-The tests cover task creation and validation, queue FIFO and removal behavior, processor success and overflow failure, and execution success and failure handling.
+The tests cover task creation and strict validation, queue FIFO and removal behavior, processor success and overflow failure, execution success/failure and duplicate claims, concurrent submissions and database claim/cancellation races against H2, and graceful worker shutdown. Run `mvn test` with Java 21 and Maven installed.
 
 ## Current limitations
 
@@ -156,7 +162,7 @@ The tests cover task creation and validation, queue FIFO and removal behavior, p
 
 ## Roadmap
 
-1. Add database migrations and integration tests.
+1. Add Flyway migrations, PostgreSQL constraints/indexes, and PostgreSQL Testcontainers coverage.
 2. Add durable message delivery and recovery semantics.
 3. Introduce configurable retries and delayed scheduling.
 4. Support multiple workers and distributed coordination.

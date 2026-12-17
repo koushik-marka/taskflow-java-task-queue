@@ -24,9 +24,11 @@ public class Task {
         this.id=id; this.type=type; this.message=message; this.firstNumber=firstNumber; this.secondNumber=secondNumber;
         this.durationMillis=durationMillis; this.status=TaskStatus.PENDING; this.createdAt=Instant.now(); this.updatedAt=createdAt;
     }
-    public void setStatus(TaskStatus status) { this.status=status; this.updatedAt=Instant.now(); }
-    public void complete(String result) { this.result=result; this.error=null; setStatus(TaskStatus.COMPLETED); }
-    public void fail(String error) { this.error=error; setStatus(TaskStatus.FAILED); }
+    public void markRunning() { if(status!=TaskStatus.PENDING) throw new IllegalStateException("Only PENDING tasks can start"); transitionTo(TaskStatus.RUNNING); }
+    public void complete(String result) { requireRunning(); this.result=result; this.error=null; transitionTo(TaskStatus.COMPLETED); }
+    public void fail(String error) { requireRunning(); this.error=error; transitionTo(TaskStatus.FAILED); }
+    private void requireRunning() { if(status!=TaskStatus.RUNNING) throw new IllegalStateException("Only RUNNING tasks can finish"); }
+    private void transitionTo(TaskStatus next) { status=next; updatedAt=Instant.now(); }
     public UUID getId(){return id;} public TaskType getType(){return type;} public TaskStatus getStatus(){return status;}
     public String getMessage(){return message;} public Long getFirstNumber(){return firstNumber;} public Long getSecondNumber(){return secondNumber;}
     public Long getDurationMillis(){return durationMillis;} public String getResult(){return result;} public String getError(){return error;}

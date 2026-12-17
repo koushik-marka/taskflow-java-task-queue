@@ -21,5 +21,6 @@ class TaskServiceTest {
     @InjectMocks TaskService service;
     @Test void createsAndQueuesValidTask() { when(repository.save(any())).thenAnswer(i->i.getArgument(0)); Task t=service.create(new SubmitTaskRequest(TaskType.PRINT_MESSAGE,"hi",null,null,null));assertEquals(TaskStatus.PENDING,t.getStatus());verify(queue).enqueue(t.getId()); }
     @Test void rejectsMissingMessage() { assertThrows(InvalidTaskRequestException.class,()->service.create(new SubmitTaskRequest(TaskType.PRINT_MESSAGE," ",null,null,null)));verifyNoInteractions(repository); }
+    @Test void rejectsFieldsThatDoNotMatchTaskType() { assertThrows(InvalidTaskRequestException.class,()->service.create(new SubmitTaskRequest(TaskType.ADD,null,1L,2L,50L)));verifyNoInteractions(repository); }
     @Test void delegatesExecutionToExecutionService() { UUID id=UUID.randomUUID();service.execute(id);verify(executionService).execute(id); }
 }
