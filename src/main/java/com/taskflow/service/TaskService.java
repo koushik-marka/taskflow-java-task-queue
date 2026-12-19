@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.UUID;
+import java.time.Instant;
 
 @Service
 public class TaskService {
@@ -33,7 +34,7 @@ public class TaskService {
     @Transactional(readOnly=true) public Page<Task> list(Pageable pageable) { return repository.findAll(pageable); }
     @Transactional(readOnly=true) public Task get(UUID id) { return repository.findById(id).orElseThrow(() -> new TaskNotFoundException(id)); }
     @Transactional public Task cancel(UUID id) {
-        int changed=repository.cancelPending(id);
+        int changed=repository.cancelPending(id,Instant.now());
         if(changed==1) queue.remove(id);
         return get(id);
     }

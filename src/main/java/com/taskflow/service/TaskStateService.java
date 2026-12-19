@@ -6,6 +6,7 @@ import com.taskflow.repository.TaskRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
+import java.time.Instant;
 
 @Service
 public class TaskStateService {
@@ -14,7 +15,7 @@ public class TaskStateService {
 
     @Transactional
     public Task claim(UUID id) {
-        if(repository.claimPending(id)==0) return null;
+        if(repository.claimPending(id,Instant.now())==0) return null;
         return repository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
     }
     @Transactional
